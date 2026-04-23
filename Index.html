@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Artist's Mannequin</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Playfair+Display:wght@400;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1a1714;
+    --panel: #221f1b;
+    --border: #3a342c;
+    --wood: #d4a96a;
+    --wood-dark: #b8894a;
+    --accent: #e8c87a;
+    --text: #c8bfb0;
+    --text-dim: #6b6258;
+    --highlight: #f0d9a8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--highlight);
+    letter-spacing: 0.02em;
+  }
+
+  header span {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .workspace {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  #canvas-container {
+    flex: 1;
+    position: relative;
+    cursor: grab;
+  }
+
+  #canvas-container:active { cursor: grabbing; }
+
+  canvas { display: block; width: 100% !important; height: 100% !important; }
+
+  .hint {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .controls-panel {
+    width: 220px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    flex-shrink: 0;
+    padding: 0 0 20px 0;
+  }
+
+  .controls-panel::-webkit-scrollbar { width: 4px; }
+  .controls-panel::-webkit-scrollbar-track { background: transparent; }
+  .controls-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section-header {
+    padding: 10px 14px 8px;
+    font-size: 0.58rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 1;
+  }
+
+  .control-group {
+    padding: 6px 14px;
+    border-bottom: 1px solid rgba(58,52,44,0.4);
+  }
+
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .control-label span:first-child {
+    font-size: 0.62rem;
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+
+  .control-label .val {
+    font-size: 0.58rem;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--wood);
+    border: 2px solid var(--accent);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { background: var(--accent); }
+
+  .pose-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 14px;
+  }
+
+  .pose-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .pose-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(232, 200, 122, 0.05);
+  }
+
+  .reset-btn {
+    display: block;
+    width: calc(100% - 28px);
+    margin: 4px 14px 0;
+    background: transparent;
+    border: 1px solid var(--wood-dark);
+    color: var(--wood);
+    padding: 7px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    border-radius: 2px;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .reset-btn:hover {
+    background: var(--wood-dark);
+    color: var(--bg);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Artist's Mannequin</h1>
+  <span>3D Reference Tool</span>
+</header>
+
+<div class="workspace">
+  <div id="canvas-container">
+    <canvas id="c"></canvas>
+    <div class="hint">drag to orbit &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; right-drag to pan</div>
+  </div>
+
+  <div class="controls-panel" id="controls">
+    <div class="section-header">Poses</div>
+    <div class="pose-buttons">
+      <button class="pose-btn" onclick="setPose('tpose')">T-Pose</button>
+      <button class="pose-btn" onclick="setPose('stand')">Standing</button>
+      <button class="pose-btn" onclick="setPose('walk')">Walking</button>
+      <button class="pose-btn" onclick="setPose('sit')">Sitting</button>
+      <button class="pose-btn" onclick="setPose('reach')">Reaching</button>
+      <button class="pose-btn" onclick="setPose('crouch')">Crouching</button>
+    </div>
+    <button class="reset-btn" onclick="setPose('tpose')">↺ Reset Pose</button>
+
+    <div class="section-header" style="margin-top:8px">Head & Neck</div>
+    <div class="control-group">
+      <div class="control-label"><span>Head Tilt</span><span class="val" id="v-headZ">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('headZ',this.value,'v-headZ','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Head Turn</span><span class="val" id="v-headY">0°</span></div>
+      <input type="range" min="-70" max="70" value="0" oninput="setJoint('headY',this.value,'v-headY','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Head Nod</span><span class="val" id="v-headX">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('headX',this.value,'v-headX','°')">
+    </div>
+
+    <div class="section-header">Torso</div>
+    <div class="control-group">
+      <div class="control-label"><span>Spine Bend</span><span class="val" id="v-spineX">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('spineX',this.value,'v-spineX','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Spine Twist</span><span class="val" id="v-spineY">0°</span></div>
+      <input type="range" min="-45" max="45" value="0" oninput="setJoint('spineY',this.value,'v-spineY','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Spine Lean</span><span class="val" id="v-spineZ">0°</span></div>
+      <input type="range" min="-30" max="30" value="0" oninput="setJoint('spineZ',this.value,'v-spineZ','°')">
+    </div>
+
+    <div class="section-header">Left Arm</div>
+    <div class="control-group">
+      <div class="control-label"><span>Shoulder Raise</span><span class="val" id="v-lShoulderZ">0°</span></div>
+      <input type="range" min="-10" max="170" value="0" oninput="setJoint('lShoulderZ',this.value,'v-lShoulderZ','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Shoulder Fwd</span><span class="val" id="v-lShoulderX">0°</span></div>
+      <input type="range" min="-60" max="90" value="0" oninput="setJoint('lShoulderX',this.value,'v-lShoulderX','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Elbow Bend</span><span class="val" id="v-lElbow">0°</span></div>
+      <input type="range" min="0" max="145" value="0" oninput="setJoint('lElbow',this.value,'v-lElbow','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Wrist Bend</span><span class="val" id="v-lWrist">0°</span></div>
+      <input type="range" min="-60" max="60" value="0" oninput="setJoint('lWrist',this.value,'v-lWrist','°')">
+    </div>
+
+    <div class="section-header">Right Arm</div>
+    <div class="control-group">
+      <div class="control-label"><span>Shoulder Raise</span><span class="val" id="v-rShoulderZ">0°</span></div>
+      <input type="range" min="-10" max="170" value="0" oninput="setJoint('rShoulderZ',this.value,'v-rShoulderZ','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Shoulder Fwd</span><span class="val" id="v-rShoulderX">0°</span></div>
+      <input type="range" min="-60" max="90" value="0" oninput="setJoint('rShoulderX',this.value,'v-rShoulderX','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Elbow Bend</span><span class="val" id="v-rElbow">0°</span></div>
+      <input type="range" min="0" max="145" value="0" oninput="setJoint('rElbow',this.value,'v-rElbow','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Wrist Bend</span><span class="val" id="v-rWrist">0°</span></div>
+      <input type="range" min="-60" max="60" value="0" oninput="setJoint('rWrist',this.value,'v-rWrist','°')">
+    </div>
+
+    <div class="section-header">Left Leg</div>
+    <div class="control-group">
+      <div class="control-label"><span>Hip Fwd/Back</span><span class="val" id="v-lHipX">0°</span></div>
+      <input type="range" min="-30" max="110" value="0" oninput="setJoint('lHipX',this.value,'v-lHipX','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Hip Side</span><span class="val" id="v-lHipZ">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('lHipZ',this.value,'v-lHipZ','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Knee Bend</span><span class="val" id="v-lKnee">0°</span></div>
+      <input type="range" min="0" max="140" value="0" oninput="setJoint('lKnee',this.value,'v-lKnee','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Ankle</span><span class="val" id="v-lAnkle">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('lAnkle',this.value,'v-lAnkle','°')">
+    </div>
+
+    <div class="section-header">Right Leg</div>
+    <div class="control-group">
+      <div class="control-label"><span>Hip Fwd/Back</span><span class="val" id="v-rHipX">0°</span></div>
+      <input type="range" min="-30" max="110" value="0" oninput="setJoint('rHipX',this.value,'v-rHipX','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Hip Side</span><span class="val" id="v-rHipZ">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('rHipZ',this.value,'v-rHipZ','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Knee Bend</span><span class="val" id="v-rKnee">0°</span></div>
+      <input type="range" min="0" max="140" value="0" oninput="setJoint('rKnee',this.value,'v-rKnee','°')">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Ankle</span><span class="val" id="v-rAnkle">0°</span></div>
+      <input type="range" min="-40" max="40" value="0" oninput="setJoint('rAnkle',this.value,'v-rAnkle','°')">
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D = Math.PI / 180;
+
+// Scene setup
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1714);
+scene.fog = new THREE.Fog(0x1a1714, 18, 35);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(0, 1.2, 6);
+camera.lookAt(0, 1, 0);
+
+// Lights
+const ambient = new THREE.AmbientLight(0xc8bfb0, 0.4);
+scene.add(ambient);
+
+const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.8);
+keyLight.position.set(3, 6, 4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 25;
+keyLight.shadow.camera.left = -5;
+keyLight.shadow.camera.right = 5;
+keyLight.shadow.camera.top = 8;
+keyLight.shadow.camera.bottom = -2;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xd4c4a0, 0.5);
+fillLight.position.set(-4, 3, -2);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffe8b0, 0.8);
+rimLight.position.set(0, 4, -5);
+scene.add(rimLight);
+
+// Ground shadow plane
+const groundGeo = new THREE.PlaneGeometry(12, 12);
+const groundMat = new THREE.ShadowMaterial({ opacity: 0.25 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Grid
+const grid = new THREE.GridHelper(10, 20, 0x3a342c, 0x2a2520);
+grid.position.y = 0.001;
+scene.add(grid);
+
+// Materials
+const woodMat = new THREE.MeshStandardMaterial({
+  color: 0xd4a96a,
+  roughness: 0.65,
+  metalness: 0.0,
+});
+const darkWoodMat = new THREE.MeshStandardMaterial({
+  color: 0xb8894a,
+  roughness: 0.75,
+  metalness: 0.0,
+});
+const metalMat = new THREE.MeshStandardMaterial({
+  color: 0xc8c0a8,
+  roughness: 0.3,
+  metalness: 0.85,
+});
+
+function mesh(geo, mat) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+function ball(r) { return new THREE.SphereGeometry(r, 16, 12); }
+function cyl(rt, rb, h, s=12) { return new THREE.CylinderGeometry(rt, rb, h, s); }
+function box(w,h,d) { return new THREE.BoxGeometry(w,h,d); }
+
+// --- Build figure ---
+const figure = new THREE.Group();
+scene.add(figure);
+
+// BASE STAND
+const baseGroup = new THREE.Group();
+figure.add(baseGroup);
+const baseDisk = mesh(cyl(0.55, 0.65, 0.08, 24), darkWoodMat);
+baseDisk.position.y = 0.04;
+baseGroup.add(baseDisk);
+const pole = mesh(cyl(0.025, 0.025, 2.2, 8), metalMat);
+pole.position.y = 1.14;
+baseGroup.add(pole);
+
+// PELVIS
+const pelvisGroup = new THREE.Group();
+pelvisGroup.position.y = 1.05;
+figure.add(pelvisGroup);
+const pelvis = mesh(new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI*2, 0, Math.PI*0.7), woodMat);
+pelvisGroup.add(pelvis);
+// pelvis connector
+const pelvisBlock = mesh(box(0.32, 0.18, 0.22), woodMat);
+pelvisGroup.add(pelvisBlock);
+
+// SPINE GROUP (child of pelvis)
+const spineGroup = new THREE.Group();
+spineGroup.position.y = 0.12;
+pelvisGroup.add(spineGroup);
+
+// Abdomen
+const abdomen = mesh(cyl(0.155, 0.185, 0.28, 14), woodMat);
+abdomen.position.y = 0.14;
+spineGroup.add(abdomen);
+
+// Chest
+const chestGroup = new THREE.Group();
+chestGroup.position.y = 0.36;
+spineGroup.add(chestGroup);
+const chest = mesh(new THREE.SphereGeometry(0.26, 18, 14, 0, Math.PI*2, 0, Math.PI*0.75), woodMat);
+chest.scale.set(1, 0.9, 0.82);
+chestGroup.add(chest);
+const chestLow = mesh(cyl(0.22, 0.155, 0.15, 14), woodMat);
+chestLow.position.y = -0.17;
+chestGroup.add(chestLow);
+
+// NECK
+const neckGroup = new THREE.Group();
+neckGroup.position.y = 0.26;
+chestGroup.add(neckGroup);
+const neck = mesh(cyl(0.065, 0.08, 0.18, 10), woodMat);
+neck.position.y = 0.09;
+neckGroup.add(neck);
+
+// HEAD
+const headGroup = new THREE.Group();
+headGroup.position.y = 0.22;
+neckGroup.add(headGroup);
+
+// Main skull
+const head = mesh(new THREE.SphereGeometry(0.175, 24, 18), woodMat);
+head.scale.set(0.88, 1.08, 0.9);
+head.position.y = 0.055;
+headGroup.add(head);
+
+// Brow ridge — subtle horizontal bar across upper face
+const browRidge = mesh(new THREE.SphereGeometry(0.06, 12, 8), woodMat);
+browRidge.scale.set(2.2, 0.55, 0.7);
+browRidge.position.set(0, 0.115, 0.135);
+headGroup.add(browRidge);
+
+// Left eye socket (dark inset)
+const eyeSocketMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, metalness: 0 });
+const lEyeSocket = mesh(new THREE.SphereGeometry(0.032, 10, 8), eyeSocketMat);
+lEyeSocket.scale.set(1.1, 0.85, 0.5);
+lEyeSocket.position.set(0.062, 0.115, 0.158);
+headGroup.add(lEyeSocket);
+
+// Right eye socket
+const rEyeSocket = mesh(new THREE.SphereGeometry(0.032, 10, 8), eyeSocketMat);
+rEyeSocket.scale.set(1.1, 0.85, 0.5);
+rEyeSocket.position.set(-0.062, 0.115, 0.158);
+headGroup.add(rEyeSocket);
+
+// Nose bridge + tip — key facial landmark
+const noseBridge = mesh(cyl(0.018, 0.026, 0.072, 8), woodMat);
+noseBridge.position.set(0, 0.055, 0.164);
+noseBridge.rotation.x = Math.PI * 0.08;
+headGroup.add(noseBridge);
+
+// Nose tip — bulb
+const noseTip = mesh(new THREE.SphereGeometry(0.028, 10, 8), woodMat);
+noseTip.scale.set(1.2, 0.85, 1.0);
+noseTip.position.set(0, 0.018, 0.185);
+headGroup.add(noseTip);
+
+// Left nostril wing
+const lNostril = mesh(new THREE.SphereGeometry(0.018, 8, 6), woodMat);
+lNostril.scale.set(0.9, 0.65, 0.7);
+lNostril.position.set(0.026, 0.012, 0.18);
+headGroup.add(lNostril);
+
+// Right nostril wing
+const rNostril = mesh(new THREE.SphereGeometry(0.018, 8, 6), woodMat);
+rNostril.scale.set(0.9, 0.65, 0.7);
+rNostril.position.set(-0.026, 0.012, 0.18);
+headGroup.add(rNostril);
+
+// Cheekbones — subtle volume either side
+const lCheek = mesh(new THREE.SphereGeometry(0.045, 10, 8), woodMat);
+lCheek.scale.set(1.0, 0.6, 0.55);
+lCheek.position.set(0.115, 0.068, 0.12);
+headGroup.add(lCheek);
+const rCheek = mesh(new THREE.SphereGeometry(0.045, 10, 8), woodMat);
+rCheek.scale.set(1.0, 0.6, 0.55);
+rCheek.position.set(-0.115, 0.068, 0.12);
+headGroup.add(rCheek);
+
+// Mouth line — slight indentation suggestion
+const mouthBar = mesh(new THREE.SphereGeometry(0.038, 10, 6), woodMat);
+mouthBar.scale.set(1.8, 0.4, 0.45);
+mouthBar.position.set(0, -0.012, 0.168);
+headGroup.add(mouthBar);
+
+// Chin — forward projection
+const chin = mesh(new THREE.SphereGeometry(0.048, 10, 8), woodMat);
+chin.scale.set(0.85, 0.7, 0.75);
+chin.position.set(0, -0.062, 0.148);
+headGroup.add(chin);
+
+// Left ear
+const lEar = mesh(new THREE.SphereGeometry(0.038, 10, 8), woodMat);
+lEar.scale.set(0.45, 0.9, 0.5);
+lEar.position.set(0.158, 0.06, 0.01);
+headGroup.add(lEar);
+
+// Right ear
+const rEar = mesh(new THREE.SphereGeometry(0.038, 10, 8), woodMat);
+rEar.scale.set(0.45, 0.9, 0.5);
+rEar.position.set(-0.158, 0.06, 0.01);
+headGroup.add(rEar);
+
+// LEFT SHOULDER / ARM
+const lShoulderGroup = new THREE.Group();
+lShoulderGroup.position.set(0.28, 0.18, 0);
+chestGroup.add(lShoulderGroup);
+const lShoulderBall = mesh(ball(0.072), darkWoodMat);
+lShoulderGroup.add(lShoulderBall);
+
+const lUpperArmGroup = new THREE.Group();
+lUpperArmGroup.position.y = -0.072;
+lShoulderGroup.add(lUpperArmGroup);
+const lUpperArm = mesh(cyl(0.038, 0.048, 0.32, 10), woodMat);
+lUpperArm.position.y = -0.16;
+lUpperArmGroup.add(lUpperArm);
+
+const lElbowGroup = new THREE.Group();
+lElbowGroup.position.y = -0.34;
+lUpperArmGroup.add(lElbowGroup);
+const lElbowBall = mesh(ball(0.050), darkWoodMat);
+lElbowGroup.add(lElbowBall);
+
+const lForearmGroup = new THREE.Group();
+lForearmGroup.position.y = -0.050;
+lElbowGroup.add(lForearmGroup);
+const lForearm = mesh(cyl(0.030, 0.040, 0.27, 10), woodMat);
+lForearm.position.y = -0.135;
+lForearmGroup.add(lForearm);
+
+const lWristGroup = new THREE.Group();
+lWristGroup.position.y = -0.28;
+lForearmGroup.add(lWristGroup);
+const lWristBall = mesh(ball(0.038), darkWoodMat);
+lWristGroup.add(lWristBall);
+const lHand = mesh(box(0.052, 0.11, 0.022), woodMat);
+lHand.position.y = -0.09;
+lWristGroup.add(lHand);
+const lThumb = mesh(cyl(0.014, 0.018, 0.06, 6), woodMat);
+lThumb.position.set(0.034, -0.045, 0.008);
+lThumb.rotation.z = 0.5;
+lWristGroup.add(lThumb);
+
+// RIGHT SHOULDER / ARM (mirrored)
+const rShoulderGroup = new THREE.Group();
+rShoulderGroup.position.set(-0.28, 0.18, 0);
+chestGroup.add(rShoulderGroup);
+const rShoulderBall = mesh(ball(0.072), darkWoodMat);
+rShoulderGroup.add(rShoulderBall);
+
+const rUpperArmGroup = new THREE.Group();
+rUpperArmGroup.position.y = -0.072;
+rShoulderGroup.add(rUpperArmGroup);
+const rUpperArm = mesh(cyl(0.038, 0.048, 0.32, 10), woodMat);
+rUpperArm.position.y = -0.16;
+rUpperArmGroup.add(rUpperArm);
+
+const rElbowGroup = new THREE.Group();
+rElbowGroup.position.y = -0.34;
+rUpperArmGroup.add(rElbowGroup);
+const rElbowBall = mesh(ball(0.050), darkWoodMat);
+rElbowGroup.add(rElbowBall);
+
+const rForearmGroup = new THREE.Group();
+rForearmGroup.position.y = -0.050;
+rElbowGroup.add(rForearmGroup);
+const rForearm = mesh(cyl(0.030, 0.040, 0.27, 10), woodMat);
+rForearm.position.y = -0.135;
+rForearmGroup.add(rForearm);
+
+const rWristGroup = new THREE.Group();
+rWristGroup.position.y = -0.28;
+rForearmGroup.add(rWristGroup);
+const rWristBall = mesh(ball(0.038), darkWoodMat);
+rWristGroup.add(rWristBall);
+const rHand = mesh(box(0.052, 0.11, 0.022), woodMat);
+rHand.position.y = -0.09;
+rWristGroup.add(rHand);
+const rThumb = mesh(cyl(0.014, 0.018, 0.06, 6), woodMat);
+rThumb.position.set(-0.034, -0.045, 0.008);
+rThumb.rotation.z = -0.5;
+rWristGroup.add(rThumb);
+
+// LEFT HIP / LEG
+const lHipGroup = new THREE.Group();
+lHipGroup.position.set(0.11, -0.1, 0);
+pelvisGroup.add(lHipGroup);
+const lHipBall = mesh(ball(0.078), darkWoodMat);
+lHipGroup.add(lHipBall);
+
+const lThighGroup = new THREE.Group();
+lThighGroup.position.y = -0.078;
+lHipGroup.add(lThighGroup);
+const lThigh = mesh(cyl(0.055, 0.065, 0.42, 12), woodMat);
+lThigh.position.y = -0.21;
+lThighGroup.add(lThigh);
+
+const lKneeGroup = new THREE.Group();
+lKneeGroup.position.y = -0.44;
+lThighGroup.add(lKneeGroup);
+const lKneeBall = mesh(ball(0.062), darkWoodMat);
+lKneeGroup.add(lKneeBall);
+
+const lShinGroup = new THREE.Group();
+lShinGroup.position.y = -0.062;
+lKneeGroup.add(lShinGroup);
+const lShin = mesh(cyl(0.038, 0.052, 0.38, 12), woodMat);
+lShin.position.y = -0.19;
+lShinGroup.add(lShin);
+
+const lAnkleGroup = new THREE.Group();
+lAnkleGroup.position.y = -0.40;
+lShinGroup.add(lAnkleGroup);
+const lAnkleBall = mesh(ball(0.046), darkWoodMat);
+lAnkleGroup.add(lAnkleBall);
+const lFoot = mesh(box(0.058, 0.038, 0.15), woodMat);
+lFoot.position.set(0, -0.032, 0.055);
+lAnkleGroup.add(lFoot);
+
+// RIGHT HIP / LEG
+const rHipGroup = new THREE.Group();
+rHipGroup.position.set(-0.11, -0.1, 0);
+pelvisGroup.add(rHipGroup);
+const rHipBall = mesh(ball(0.078), darkWoodMat);
+rHipGroup.add(rHipBall);
+
+const rThighGroup = new THREE.Group();
+rThighGroup.position.y = -0.078;
+rHipGroup.add(rThighGroup);
+const rThigh = mesh(cyl(0.055, 0.065, 0.42, 12), woodMat);
+rThigh.position.y = -0.21;
+rThighGroup.add(rThigh);
+
+const rKneeGroup = new THREE.Group();
+rKneeGroup.position.y = -0.44;
+rThighGroup.add(rKneeGroup);
+const rKneeBall = mesh(ball(0.062), darkWoodMat);
+rKneeGroup.add(rKneeBall);
+
+const rShinGroup = new THREE.Group();
+rShinGroup.position.y = -0.062;
+rKneeGroup.add(rShinGroup);
+const rShin = mesh(cyl(0.038, 0.052, 0.38, 12), woodMat);
+rShin.position.y = -0.19;
+rShinGroup.add(rShin);
+
+const rAnkleGroup = new THREE.Group();
+rAnkleGroup.position.y = -0.40;
+rShinGroup.add(rAnkleGroup);
+const rAnkleBall = mesh(ball(0.046), darkWoodMat);
+rAnkleGroup.add(rAnkleBall);
+const rFoot = mesh(box(0.058, 0.038, 0.15), woodMat);
+rFoot.position.set(0, -0.032, 0.055);
+rAnkleGroup.add(rFoot);
+
+// Joint map
+const joints = {
+  headX: headGroup, headY: headGroup, headZ: headGroup,
+  spineX: spineGroup, spineY: spineGroup, spineZ: spineGroup,
+  lShoulderZ: lUpperArmGroup, lShoulderX: lUpperArmGroup,
+  lElbow: lForearmGroup, lWrist: lWristGroup,
+  rShoulderZ: rUpperArmGroup, rShoulderX: rUpperArmGroup,
+  rElbow: rForearmGroup, rWrist: rWristGroup,
+  lHipX: lThighGroup, lHipZ: lThighGroup,
+  lKnee: lShinGroup, lAnkle: lAnkleGroup,
+  rHipX: rThighGroup, rHipZ: rThighGroup,
+  rKnee: rShinGroup, rAnkle: rAnkleGroup,
+};
+
+// Track rotations
+const rotations = {};
+for (const k in joints) rotations[k] = 0;
+
+function setJoint(key, val, labelId, suffix) {
+  rotations[key] = parseFloat(val);
+  applyJoints();
+  if (labelId) document.getElementById(labelId).textContent = Math.round(val) + suffix;
+}
+
+function applyJoints() {
+  // Head
+  headGroup.rotation.set(rotations.headX*D, rotations.headY*D, rotations.headZ*D);
+  // Spine
+  spineGroup.rotation.set(rotations.spineX*D, rotations.spineY*D, rotations.spineZ*D);
+  // L Arm
+  lUpperArmGroup.rotation.set(rotations.lShoulderX*D, 0, rotations.lShoulderZ*D);
+  lForearmGroup.rotation.set(-rotations.lElbow*D, 0, 0);
+  lWristGroup.rotation.set(rotations.lWrist*D, 0, 0);
+  // R Arm (flip Z for mirror)
+  rUpperArmGroup.rotation.set(rotations.rShoulderX*D, 0, -rotations.rShoulderZ*D);
+  rForearmGroup.rotation.set(-rotations.rElbow*D, 0, 0);
+  rWristGroup.rotation.set(rotations.rWrist*D, 0, 0);
+  // L Leg
+  lThighGroup.rotation.set(rotations.lHipX*D, 0, rotations.lHipZ*D);
+  lShinGroup.rotation.set(-rotations.lKnee*D, 0, 0);
+  lAnkleGroup.rotation.set(rotations.lAnkle*D, 0, 0);
+  // R Leg
+  rThighGroup.rotation.set(rotations.rHipX*D, 0, -rotations.rHipZ*D);
+  rShinGroup.rotation.set(-rotations.rKnee*D, 0, 0);
+  rAnkleGroup.rotation.set(rotations.rAnkle*D, 0, 0);
+}
+
+// Preset poses
+const poses = {
+  tpose: { lShoulderZ:90, rShoulderZ:90 },
+  stand: {},
+  walk: { lHipX:30, rHipX:-20, lKnee:0, rKnee:35, lShoulderX:-20, rShoulderX:25, spineX:5 },
+  sit: { lHipX:90, rHipX:90, lKnee:90, rKnee:90, spineX:-5 },
+  reach: { lShoulderZ:160, lShoulderX:30, lElbow:15, headZ:15, headY:-20, spineZ:10 },
+  crouch: { lHipX:80, rHipX:80, lKnee:110, rKnee:110, spineX:20, lShoulderX:20, rShoulderX:20 },
+};
+
+function setPose(name) {
+  // reset
+  for (const k in rotations) rotations[k] = 0;
+  // apply
+  const p = poses[name] || {};
+  for (const k in p) rotations[k] = p[k];
+  applyJoints();
+  // update sliders & labels
+  document.querySelectorAll('input[type=range]').forEach(s => {
+    const key = s.getAttribute('oninput').match(/setJoint\('(\w+)'/)[1];
+    s.value = rotations[key] || 0;
+    const labelId = s.getAttribute('oninput').match(/'(v-[^']+)'/)[1];
+    document.getElementById(labelId).textContent = Math.round(rotations[key] || 0) + '°';
+  });
+}
+
+// T-pose default
+setPose('tpose');
+
+// Orbit controls (manual)
+let isDragging = false, isRightDrag = false;
+let prevMouse = { x: 0, y: 0 };
+let spherical = { theta: 0.3, phi: Math.PI/2 - 0.15, radius: 6 };
+let target = new THREE.Vector3(0, 1.1, 0);
+let panOffset = new THREE.Vector3();
+
+function updateCamera() {
+  const x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+  const y = spherical.radius * Math.cos(spherical.phi);
+  const z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+  camera.position.set(
+    target.x + panOffset.x + x,
+    target.y + panOffset.y + y,
+    target.z + panOffset.z + z
+  );
+  camera.lookAt(target.x + panOffset.x, target.y + panOffset.y, target.z + panOffset.z);
+}
+
+const container = document.getElementById('canvas-container');
+
+container.addEventListener('mousedown', e => {
+  isDragging = true;
+  isRightDrag = e.button === 2;
+  prevMouse = { x: e.clientX, y: e.clientY };
+});
+
+container.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  const dx = e.clientX - prevMouse.x;
+  const dy = e.clientY - prevMouse.y;
+  prevMouse = { x: e.clientX, y: e.clientY };
+  if (isRightDrag) {
+    const panSpeed = 0.004;
+    panOffset.x -= dx * panSpeed;
+    panOffset.y += dy * panSpeed;
+  } else {
+    spherical.theta -= dx * 0.008;
+    spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - dy * 0.008));
+  }
+  updateCamera();
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+container.addEventListener('wheel', e => {
+  spherical.radius = Math.max(1.5, Math.min(14, spherical.radius + e.deltaY * 0.01));
+  updateCamera();
+}, { passive: true });
+
+// Touch support
+let lastTouch = null, lastTouchDist = null;
+container.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    isDragging = true;
+    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  } else if (e.touches.length === 2) {
+    lastTouchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  }
+}, { passive: true });
+
+container.addEventListener('touchmove', e => {
+  if (e.touches.length === 1 && isDragging) {
+    const dx = e.touches[0].clientX - prevMouse.x;
+    const dy = e.touches[0].clientY - prevMouse.y;
+    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    spherical.theta -= dx * 0.01;
+    spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - dy * 0.01));
+    updateCamera();
+  } else if (e.touches.length === 2) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    if (lastTouchDist) {
+      spherical.radius = Math.max(1.5, Math.min(14, spherical.radius - (dist - lastTouchDist) * 0.02));
+      updateCamera();
+    }
+    lastTouchDist = dist;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+container.addEventListener('touchend', () => { isDragging = false; lastTouchDist = null; });
+
+updateCamera();
+
+// Resize
+function resize() {
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Render loop
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
